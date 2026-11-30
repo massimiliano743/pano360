@@ -1,0 +1,83 @@
+name: build
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  macos:
+    strategy:
+      matrix:
+        include:
+          - os: macos-14      # Apple Silicon (arm64)
+            name: macos-arm64
+          - os: macos-13      # Intel (x86_64)
+            name: macos-x64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Dipendenze
+        run: brew install mpv dylibbundler
+      - name: Test
+        run: |
+          export LIBRARY_PATH="$(brew --prefix)/lib"
+          cargo test --release
+      - name: Build
+        run: |
+          export LIBRARY_PATH="$(brew --prefix)/lib"
+          cargo build --release
+      - name: Bundle .app
+        run: scripts/bundle-macos.sh
+      - name: Zip
+        run: cd dist && ditto -c -k --keepParent Pano360.app ../Pano360-${{ matrix.name }}.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Pano360-${{ matrix.name }}
+          path: Pano360-${{ matrix.name }}.zip
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: ilammy/msvc-dev-cmd@v1
+      - name: Scarica libmpv (build di shinchiro)
+        shell: pwsh
+        run: |
+          $rel = Invoke-RestMethod https://api.github.com/repos/shinchiro/mpv-winbuild-cmake/releases/latest
+          $asset = $rel.assets | Where-Object { $_.name -match '^mpv-dev-x86_64-\d' } | Select-Object -First 1
+          if (-not $asset) { throw "asset mpv-dev non trovato" }
+          Invoke-WebRequest $asset.browser_download_url -OutFile mpv-dev.7z
+          7z x mpv-dev.7z -ompv-dev | Out-Null
+          Get-ChildItem mpv-dev -Recurse | Select-Object -First 40 | ForEach-Object { $_.FullName }
+      - name: Crea mpv.lib (import library MSVC)
+        shell: pwsh
+        run: |
+          $def = Get-ChildItem mpv-dev -Recurse -Filter mpv.def | Select-Object -First 1
+          $dll = Get-ChildItem mpv-dev -Recurse -Filter 'libmpv-2.dll' | Select-Object -First 1
+          if (-not $def -or -not $dll) { throw "mpv.def / libmpv-2.dll non trovati nel pacchetto" }
+          New-Item -ItemType Directory -Force libs | Out-Null
+          lib /def:$($def.FullName) /name:libmpv-2.dll /out:libs\mpv.lib /MACHINE:X64
+          Copy-Item $dll.FullName libs\libmpv-2.dll
+      - name: Test e build
+        shell: pwsh
+        env:
+          RUSTFLAGS: -L ${{ github.workspace }}\libs
+        run: |
+          $env:LIB = "$env:LIB;$PWD\libs"
+          cargo test --release
+          cargo build --release
+      - name: Pacchetto
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item target\release\pano360.exe dist\
+          Copy-Item libs\libmpv-2.dll dist\
+          Compress-Archive dist\* Pano360-windows-x64.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Pano360-windows-x64
+          path: Pano360-windows-x64.zip

@@ -1,0 +1,33 @@
+[package]
+name = "pano360"
+version = "0.1.0"
+edition = "2024"
+description = "Lettore video 360° / VR180 nativo, 8K, accelerato GPU (libmpv + shader di proiezione)"
+license = "MIT"
+
+[dependencies]
+anyhow = "1"
+dirs = "7"
+egui = { version = "0.37", features = ["default_fonts"] }
+egui-winit = { version = "0.37", default-features = false, features = ["links", "clipboard"] }
+egui_glow = { version = "0.37", default-features = false }
+glow = "0.17"
+glutin = "0.32"
+glutin-winit = "0.5"
+libmpv2 = { version = "7", features = ["render"] }
+png = "0.18"
+raw-window-handle = "0.6"
+rfd = { version = "0.15", default-features = false, features = ["xdg-portal", "async-std"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+winit = "0.30"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
