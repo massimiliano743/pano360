@@ -56,12 +56,24 @@ jobs:
       - name: Crea mpv.lib (import library MSVC)
         shell: pwsh
         run: |
-          $def = Get-ChildItem mpv-dev -Recurse -Filter mpv.def | Select-Object -First 1
-          $dll = Get-ChildItem mpv-dev -Recurse -Filter 'libmpv-2.dll' | Select-Object -First 1
-          if (-not $def -or -not $dll) { throw "mpv.def / libmpv-2.dll non trovati nel pacchetto" }
+          $dll = Get-ChildItem mpv-dev -Recurse -Filter '*mpv*.dll' | Select-Object -First 1
+          if (-not $dll) { throw "nessuna DLL di mpv nel pacchetto (vedi elenco file sopra)" }
+          Write-Host "DLL: $($dll.FullName)"
           New-Item -ItemType Directory -Force libs | Out-Null
-          lib /def:$($def.FullName) /name:libmpv-2.dll /out:libs\mpv.lib /MACHINE:X64
-          Copy-Item $dll.FullName libs\libmpv-2.dll
+          $defPath = (Resolve-Path libs).Path + "\mpv.def"
+          $found = Get-ChildItem mpv-dev -Recurse -Filter mpv.def | Select-Object -First 1
+          if ($found) {
+            Copy-Item $found.FullName $defPath
+          } else {
+            # genera il .def dalle funzioni esportate dalla DLL
+            $out = dumpbin /exports $dll.FullName
+            $names = $out | ForEach-Object { if ($_ -match '^\s+\d+\s+[0-9A-Fa-f]+\s+[0-9A-Fa-f]+\s+(\S+)') { $Matches[1] } }
+            if (-not $names) { throw "nessun simbolo esportato trovato da dumpbin" }
+            Set-Content $defPath (@("LIBRARY $($dll.Name)", "EXPORTS") + $names)
+          }
+          lib /def:$defPath /name:$($dll.Name) /out:libs\mpv.lib /MACHINE:X64
+          Copy-Item $dll.FullName libs\
+          Get-ChildItem libs
       - name: Test e build
         shell: pwsh
         env:
@@ -75,7 +87,7 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force dist | Out-Null
           Copy-Item target\release\pano360.exe dist\
-          Copy-Item libs\libmpv-2.dll dist\
+          Copy-Item libs\*.dll dist\
           Compress-Archive dist\* Pano360-windows-x64.zip
       - uses: actions/upload-artifact@v4
         with:
