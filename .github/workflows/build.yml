@@ -36,6 +36,15 @@ jobs:
         with:
           name: Pano360-${{ matrix.name }}
           path: Pano360-${{ matrix.name }}.zip
+      - name: Convertitore (richiede ffmpeg: brew install ffmpeg)
+        run: |
+          cargo build --release -p pano360-convert
+          mkdir -p conv && cp target/release/pano360-convert conv/ && cp scripts/LEGGIMI-convertitore-macos.txt conv/LEGGIMI.txt
+          cd conv && zip -r ../Pano360-Convert-${{ matrix.name }}.zip .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Pano360-Convert-${{ matrix.name }}
+          path: Pano360-Convert-${{ matrix.name }}.zip
 
   windows:
     runs-on: windows-latest
@@ -80,8 +89,8 @@ jobs:
           RUSTFLAGS: -L ${{ github.workspace }}\libs
         run: |
           $env:LIB = "$env:LIB;$PWD\libs"
-          cargo test --release
-          cargo build --release
+          cargo test --release --workspace
+          cargo build --release --workspace
       - name: Pacchetto
         shell: pwsh
         run: |
@@ -93,3 +102,20 @@ jobs:
         with:
           name: Pano360-windows-x64
           path: Pano360-windows-x64.zip
+      - name: Convertitore con ffmpeg incluso
+        shell: pwsh
+        run: |
+          $rel = Invoke-RestMethod https://api.github.com/repos/BtbN/FFmpeg-Builds/releases/latest
+          $asset = $rel.assets | Where-Object { $_.name -match '^ffmpeg-master-latest-win64-gpl\.zip$' } | Select-Object -First 1
+          if (-not $asset) { throw "build ffmpeg non trovata" }
+          Invoke-WebRequest $asset.browser_download_url -OutFile ffmpeg.zip
+          Expand-Archive ffmpeg.zip -DestinationPath ffmpeg-dl
+          New-Item -ItemType Directory -Force conv | Out-Null
+          Copy-Item target\release\pano360-convert.exe conv\
+          Copy-Item (Get-ChildItem ffmpeg-dl -Recurse -Filter ffmpeg.exe | Select-Object -First 1).FullName conv\
+          Copy-Item (Get-ChildItem ffmpeg-dl -Recurse -Filter ffprobe.exe | Select-Object -First 1).FullName conv\
+          Compress-Archive conv\* Pano360-Convert-windows-x64.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Pano360-Convert-windows-x64
+          path: Pano360-Convert-windows-x64.zip

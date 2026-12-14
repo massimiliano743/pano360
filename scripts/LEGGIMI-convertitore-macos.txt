@@ -1,0 +1,5 @@
+Pano360 Convert richiede ffmpeg. Installalo una sola volta da Terminale:
+
+    brew install ffmpeg
+
+Poi avvia pano360-convert (la prima volta: tasto destro > Apri, perché non è firmato).

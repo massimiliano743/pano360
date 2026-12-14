@@ -81,3 +81,16 @@ Non verificato in questo ambiente (non c'erano macOS, Windows né GPU): decodifi
 - **macOS**: "Apri con…" e trascinamento sull'icona del Dock non passano il file (winit 0.30 non espone l'evento Apple); usa `O`, trascina nella finestra o la riga di comando.
 - Sottotitoli: solo testuali (i bitmap PGS/DVB non vengono mostrati perché i sottotitoli sono disegnati in coordinate schermo, non sulla sfera).
 - Cubemap diverse da 3×2 (o ordini di facce non standard) non hanno ancora un menu; l'ordine/rotazioni sono parametrizzati in `gfx.rs` (`cube_order`, `cube_rot`, come `in_forder`/`in_frot` di v360).
+
+
+## Pano360 Convert (convertitore)
+
+Programma separato (`convert/`, binario `pano360-convert`) che ricodifica i video 360° alla **massima definizione che la tua scheda video decodifica in hardware a fotogramma pieno**, così il player non scatta.
+
+- Rileva la GPU e propone un profilo: *GPU senza HEVC* (es. GTX 970: H.264 fino a 4096 px, livello 5.2), *GPU con HEVC 8K* (RTX, GTX 10/16, RX 5000+, Apple M), *compatibilità* (H.264 3840 px).
+- Mantiene i fps originali (o, a scelta, la risoluzione dimezzando i fps); dimensioni multiple di 16; keyframe ogni 2 s; audio copiato se possibile; il nome del file mantiene eventuali suffissi `_TB`/`_SBS`.
+- Encoder: CPU (x264/x265, qualità migliore) oppure NVENC / VideoToolbox / AMF / Quick Sync se presenti; se falliscono ritenta senza decodifica hardware e poi con la CPU.
+- Interfaccia grafica con trascinamento, coda di più file, avanzamento e annulla. Modalità riga di comando: `pano360-convert --cli --profile h264 --dry-run video.mp4` (vedi `--help`).
+- Richiede ffmpeg/ffprobe: su Windows il pacchetto di CI li include; su macOS `brew install ffmpeg`.
+
+Esempio (file 7200x3600 @ 59,94 HEVC → profilo GTX 970): 4096x2048 @ 59,94 H.264 High L5.2.
