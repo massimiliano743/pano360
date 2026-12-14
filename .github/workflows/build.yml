@@ -36,7 +36,7 @@ jobs:
         with:
           name: Pano360-${{ matrix.name }}
           path: Pano360-${{ matrix.name }}.zip
-      - name: Convertitore (richiede ffmpeg: brew install ffmpeg)
+      - name: Convertitore macOS
         run: |
           cargo build --release -p pano360-convert
           mkdir -p conv && cp target/release/pano360-convert conv/ && cp scripts/LEGGIMI-convertitore-macos.txt conv/LEGGIMI.txt
