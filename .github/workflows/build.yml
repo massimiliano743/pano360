@@ -9,9 +9,9 @@ jobs:
     strategy:
       matrix:
         include:
-          - os: macos-14      # Apple Silicon (arm64)
+          - os: macos-15      # Apple Silicon (arm64)
             name: macos-arm64
-          - os: macos-13      # Intel (x86_64)
+          - os: macos-15-intel # Intel (x86_64)
             name: macos-x64
     runs-on: ${{ matrix.os }}
     steps:
